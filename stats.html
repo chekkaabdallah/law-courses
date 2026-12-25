@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>زوار الموقع - بوابة المحاضرات</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body, button, input { font-family: 'Cairo', sans-serif; }
+  body { background: #f4f6f9; color: #1e293b; line-height: 1.6; }
+  header { background: #0f172a; color: #fff; padding: 18px 20px; }
+  header div { max-width: 1000px; margin: auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  h1 { font-size: 1.3rem; color: #38bdf8; }
+  header a { color: #e2e8f0; }
+  main { max-width: 1000px; margin: auto; padding: 24px 20px; }
+  h2 { font-size: 1.05rem; margin-bottom: 10px; }
+  section { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px; margin-bottom: 18px; overflow-x: auto; }
+  form { max-width: 360px; margin: 8vh auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 24px; display: grid; gap: 12px; }
+  input { padding: 10px; font-size: 1rem; border: 1px solid #64748b; border-radius: 6px; width: 100%; }
+  .show { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+  .show input { width: auto; }
+  button { padding: 8px 16px; font-size: .95rem; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #1e293b; cursor: pointer; }
+  button.primary, button[aria-pressed=true] { background: #0369a1; border-color: #0369a1; color: #fff; }
+  :focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
+  .error { color: #b91c1c; }
+  .ranges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .totals { display: flex; flex-wrap: wrap; gap: 12px 48px; }
+  .totals dd { font-size: 1.9rem; font-weight: 700; line-height: 1.3; }
+  .totals dt, .note { color: #475569; font-size: .9rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: right; padding: 8px; border-bottom: 1px solid #e2e8f0; }
+  th { color: #475569; font-size: .85rem; }
+  .bar { width: 45%; }
+  .bar i { display: block; height: 12px; min-width: 3px; background: #0284c7; border-radius: 4px 0 0 4px; }
+</style>
+</head>
+<body>
+<header><div><h1>زوار الموقع</h1><a href="/">العودة إلى المحاضرات</a></div></header>
+<main>
+  <form id="login" hidden>
+    <label for="password">كلمة المرور</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <label class="show"><input id="showPassword" type="checkbox"> إظهار كلمة المرور</label>
+    <button class="primary">دخول</button>
+    <p id="loginError" class="error" role="alert"></p>
+  </form>
+
+  <p id="status" role="status">جارٍ التحميل…</p>
+
+  <div id="stats" hidden>
+    <div class="ranges" role="group" aria-label="الفترة">
+      <button data-days="7" aria-pressed="false">آخر 7 أيام</button>
+      <button data-days="30" aria-pressed="true">آخر 30 يومًا</button>
+      <button data-days="0" aria-pressed="false">كل الفترة</button>
+    </div>
+    <section>
+      <dl class="totals">
+        <div><dt>الزيارات</dt><dd id="visits"></dd></div>
+        <div><dt>الصفحات المفتوحة</dt><dd id="views"></dd></div>
+        <div><dt>الدول</dt><dd id="countryCount"></dd></div>
+      </dl>
+      <p class="note">يُحسب كل زائر مرة واحدة في اليوم. الموقع الجغرافي تقريبي، وقد لا تكون المدينة دقيقة.</p>
+    </section>
+    <p id="empty" hidden>لا توجد زيارات مسجلة في هذه الفترة.</p>
+    <div id="tables">
+      <section><h2>الدول</h2><table><thead><tr><th>الدولة</th><th>الزيارات</th><th class="bar"><span aria-hidden="true"></span></th></tr></thead><tbody id="countries"></tbody></table></section>
+      <section><h2>المدن والمناطق</h2><table><thead><tr><th>المدينة</th><th>المنطقة</th><th>الدولة</th><th>الزيارات</th></tr></thead><tbody id="cities"></tbody></table></section>
+      <section><h2>آخر الصفحات المفتوحة</h2><table><thead><tr><th>الوقت</th><th>المكان</th><th>الصفحة</th></tr></thead><tbody id="recent"></tbody></table></section>
+    </div>
+  </div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const PAGES = {
+    home: 'الصفحة الرئيسية',
+    coure01_law_social_sciences: '01. مفهوم القانون وعلاقته بالعلوم الاجتماعية',
+    course02_al_qaida_al_qanuniya: '02. القاعدة القانونية وخصائصها',
+    course03_taqsimat_al_qanun: '03. تقسيمات القانون',
+    course04_masadir_al_qanun: '04. مصادر القانون',
+    course05_06_tatbiq_al_qanun: '05-06. تطبيق القانون',
+    course07_al_huquq_wa_anwaouha: '07. الحقوق وأنواعها',
+    course08_ashkhas_al_haq_wa_mahalluhu: '08. أشخاص الحق ومحله',
+    course09_ithbat_wa_inqida_al_haq: '09. إثبات الحق وانقضاؤه',
+    course10_al_masouliya_al_qanuniya: '10. المسؤولية القانونية',
+    course11_al_tanzim_al_qadai: '11. التنظيم القضائي',
+  };
+  const names = new Intl.DisplayNames(['ar'], { type: 'region' });
+  const country = (code) => {
+    try { return code ? names.of(code) : 'غير معروفة'; } catch { return code; }
+  };
+  const time = new Intl.DateTimeFormat('ar-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
+  let token = '';
+  try { token = localStorage.getItem('stats_token') || ''; } catch {}
+  function saveToken(value) {
+    token = value;
+    try { localStorage.setItem('stats_token', value); } catch {}
+  }
+  let days = 30;
+  let request = 0;
+
+  function fill(id, rows) {
+    $(id).replaceChildren(...rows.map((cells) => {
+      const tr = document.createElement('tr');
+      for (const cell of cells) {
+        const td = document.createElement('td');
+        if (cell instanceof Node) { td.className = 'bar'; td.append(cell); } else td.textContent = cell;
+        tr.append(td);
+      }
+      return tr;
+    }));
+  }
+
+  function bar(share) {
+    const i = document.createElement('i');
+    i.style.width = share * 100 + '%';
+    return i;
+  }
+
+  function show(view) {
+    $('login').hidden = view !== 'login';
+    $('stats').hidden = view !== 'stats';
+    $('status').textContent = '';
+  }
+
+  async function load() {
+    const current = ++request;
+    $('status').textContent = 'جارٍ التحميل…';
+    try {
+      const res = await fetch('/api/stats?days=' + days, { headers: { Authorization: 'Bearer ' + token } });
+      if (current !== request) return;
+      if (res.status === 401) { show('login'); $('password').focus(); return; }
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      if (current !== request) return;
+      $('visits').textContent = data.totals.visits;
+      $('views').textContent = data.totals.views;
+      $('countryCount').textContent = data.totals.countries;
+      $('empty').hidden = data.totals.views > 0;
+      $('tables').hidden = data.totals.views === 0;
+      const top = data.countries[0]?.visits || 1;
+      fill('countries', data.countries.map((r) => [country(r.country), r.visits, bar(r.visits / top)]));
+      fill('cities', data.cities.map((r) => [r.city || 'غير معروفة', r.region || '—', country(r.country), r.visits]));
+      fill('recent', data.recent.map((r) => [
+        time.format(new Date(r.at)),
+        r.city ? r.city + '، ' + country(r.country) : country(r.country),
+        PAGES[r.page] || r.page,
+      ]));
+      show('stats');
+    } catch {
+      if (current === request) $('status').textContent = 'تعذر تحميل الإحصائيات. أعد تحميل الصفحة بعد قليل.';
+    }
+  }
+
+  $('showPassword').addEventListener('change', (event) => {
+    $('password').type = event.target.checked ? 'text' : 'password';
+  });
+
+  $('login').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    $('loginError').textContent = '';
+    try {
+      const res = await fetch('/api/stats', { method: 'POST', body: JSON.stringify({ password: $('password').value }) });
+      if (res.ok) { saveToken((await res.json()).token); $('password').value = ''; return load(); }
+      $('loginError').textContent = res.status === 401 ? 'كلمة المرور غير صحيحة.'
+        : res.status === 429 ? 'محاولات كثيرة. انتظر دقيقة ثم حاول مجددًا.' : 'تعذر تسجيل الدخول. حاول مجددًا.';
+    } catch {
+      $('loginError').textContent = 'تعذر الاتصال. تحقق من الإنترنت وحاول مجددًا.';
+    }
+  });
+
+  document.querySelectorAll('[data-days]').forEach((button) => button.addEventListener('click', () => {
+    days = Number(button.dataset.days);
+    document.querySelectorAll('[data-days]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+    load();
+  }));
+
+  load();
+</script>
+</body>
+</html>
